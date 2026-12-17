@@ -1,0 +1,175 @@
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Xóa UI cũ nếu chạy lại script
+local oldGui = CoreGui:FindFirstChild("PlayerKillSpyUI") or LocalPlayer:FindFirstChildOfClass("PlayerGui"):FindFirstChild("PlayerKillSpyUI")
+if oldGui then
+	oldGui:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PlayerKillSpyUI"
+ScreenGui.ResetOnSpawn = false
+
+-- Ưu tiên CoreGui cho executor, fallback sang PlayerGui nếu bị chặn
+local okGui = pcall(function()
+	ScreenGui.Parent = CoreGui
+end)
+if not okGui then
+	ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Nút bật/tắt nhỏ gọn cho điện thoại
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleBtn"
+ToggleButton.Size = UDim2.new(0, 92, 0, 32)
+ToggleButton.Position = UDim2.new(0, 12, 0.35, 0)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(28, 30, 38)
+ToggleButton.Text = "Kill List"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.TextSize = 13
+ToggleButton.Active = true
+ToggleButton.Draggable = true
+ToggleButton.Parent = ScreenGui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 8)
+toggleCorner.Parent = ToggleButton
+
+-- Khung chính hiển thị danh sách
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 250, 0, 270)
+MainFrame.Position = UDim2.new(0, 112, 0.3, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = true
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 10)
+mainCorner.Parent = MainFrame
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(1, -16, 0, 30)
+TitleLabel.Position = UDim2.new(0, 8, 0, 4)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "SERVER PLAYERS & KILLS"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.Font = Enum.Font.GothamBold
+TitleLabel.TextSize = 12
+TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+TitleLabel.Parent = MainFrame
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -12, 1, -42)
+Scroll.Position = UDim2.new(0, 6, 0, 36)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 3
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scroll.Parent = MainFrame
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 4)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = Scroll
+
+-- Hàm tìm số Kill của từng người chơi
+local function getPlayerKills(plr)
+	local ls = plr:FindFirstChild("leaderstats")
+	if ls then
+		local targets = {"Kills", "Kill", "KOs", "KO", "Eliminations"}
+		for _, statName in ipairs(targets) do
+			local val = ls:FindFirstChild(statName)
+			if val and (val:IsA("IntValue") or val:IsA("NumberValue")) then
+				return val.Value
+			end
+		end
+		-- Fallback: lấy stat số đầu tiên nếu tên khác
+		for _, child in ipairs(ls:GetChildren()) do
+			if child:IsA("IntValue") or child:IsA("NumberValue") then
+				return child.Value
+			end
+		end
+	end
+	return 0
+end
+
+local function refreshList()
+	for _, item in ipairs(Scroll:GetChildren()) do
+		if item:IsA("Frame") then
+			item:Destroy()
+		end
+	end
+
+	local entries = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		table.insert(entries, {
+			Name = plr.Name,
+			DisplayName = plr.DisplayName,
+			Kills = getPlayerKills(plr)
+		})
+	end
+
+	table.sort(entries, function(a, b)
+		return a.Kills > b.Kills
+	end)
+
+	TitleLabel.Text = string.format("PLAYERS (%d) | KILLS", #entries)
+
+	for idx, info in ipairs(entries) do
+		local row = Instance.new("Frame")
+		row.LayoutOrder = idx
+		row.Size = UDim2.new(1, -4, 0, 28)
+		row.BackgroundColor3 = Color3.fromRGB(32, 35, 45)
+		row.BorderSizePixel = 0
+		row.Parent = Scroll
+
+		local rowCorner = Instance.new("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 6)
+		rowCorner.Parent = row
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(0.74, -6, 1, 0)
+		nameLbl.Position = UDim2.new(0, 8, 0, 0)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Text = string.format("%s (@%s)", info.DisplayName, info.Name)
+		nameLbl.TextColor3 = Color3.fromRGB(240, 240, 245)
+		nameLbl.Font = Enum.Font.Gotham
+		nameLbl.TextSize = 11
+		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.Parent = row
+
+		local killLbl = Instance.new("TextLabel")
+		killLbl.Size = UDim2.new(0.26, -6, 1, 0)
+		killLbl.Position = UDim2.new(0.74, 0, 0, 0)
+		killLbl.BackgroundTransparency = 1
+		killLbl.Text = tostring(info.Kills)
+		killLbl.TextColor3 = Color3.fromRGB(100, 220, 140)
+		killLbl.Font = Enum.Font.GothamBold
+		killLbl.TextSize = 12
+		killLbl.TextXAlignment = Enum.TextXAlignment.Right
+		killLbl.Parent = row
+	end
+
+	Scroll.CanvasSize = UDim2.new(0, 0, 0, Layout.AbsoluteContentSize.Y + 4)
+end
+
+ToggleButton.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
+end)
+
+task.spawn(function()
+	while ScreenGui.Parent do
+		if MainFrame.Visible then
+			pcall(refreshList)
+		end
+		task.wait(1)
+	end
+end)
